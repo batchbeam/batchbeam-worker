@@ -9,6 +9,7 @@ import com.broadcastmail.common.campaign.recipient.RecipientStatus;
 import com.broadcastmail.common.outbox.OutboxEntry;
 import com.broadcastmail.common.outbox.OutboxEntryRepository;
 import com.broadcastmail.common.outbox.OutboxStatus;
+import com.broadcastmail.worker.common.exceptions.ResendInvalidApiKeyException;
 import com.broadcastmail.worker.common.exceptions.ResendRateLimitException;
 import com.broadcastmail.worker.common.exceptions.ResendThrottledException;
 import com.broadcastmail.worker.resolution.TemplateAttributeService;
@@ -139,6 +140,24 @@ class OutboxProcessorTest {
         assertThat(outboxEntry.getNextAttemptAt())
                 .isBefore(OffsetDateTime.now(ZoneId.systemDefault()).plusMinutes(1));
         verify(campaignRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldFailAllRemainingRecipientsWithoutRetryWhenResendApiKeyIsInvalid() {
+        // Given
+        when(emailSendService.sendEmailBatch(any(), any()))
+                .thenThrow(new ResendInvalidApiKeyException("Resend API key is invalid"));
+
+        // When
+        outboxProcessor.processCampaignBatch(List.of(outboxEntry), recipientMap);
+
+        // Then
+        assertThat(outboxEntry.getStatus()).isEqualTo(OutboxStatus.FAILED);
+        assertThat(outboxEntry.getAttempts()).isZero();
+        assertThat(recipient.getStatus()).isEqualTo(RecipientStatus.FAILED);
+        assertThat(recipient.getFailedReason()).isEqualTo("Resend API key is invalid");
+        verify(campaignRepository, never()).save(any());
+        verify(campaignCompletionService).checkAndComplete(recipient.getCampaignId());
     }
 
     @Test

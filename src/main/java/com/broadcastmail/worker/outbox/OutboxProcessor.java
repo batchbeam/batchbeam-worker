@@ -8,6 +8,7 @@ import com.broadcastmail.common.outbox.OutboxEntry;
 import com.broadcastmail.common.outbox.OutboxEntryRepository;
 import com.broadcastmail.common.outbox.OutboxStatus;
 import com.broadcastmail.worker.common.exceptions.EmailSendException;
+import com.broadcastmail.worker.common.exceptions.ResendInvalidApiKeyException;
 import com.broadcastmail.worker.common.exceptions.ResendRateLimitException;
 import com.broadcastmail.worker.common.exceptions.ResendThrottledException;
 import com.broadcastmail.worker.resolution.TemplateAttributeService;
@@ -150,6 +151,11 @@ public class OutboxProcessor {
                 if (rescheduleAll(toSend.subList(chunkStart, toSend.size()))) anyFailed = true;
                 markCampaignRateLimited(campaignId);
                 return new ChunkResult(true, anyFailed);
+            } catch (ResendInvalidApiKeyException e) {
+                for (Map.Entry<OutboxEntry, CampaignRecipient> pair : toSend.subList(chunkStart, toSend.size())) {
+                    markFailed(pair.getKey(), pair.getValue(), e.getMessage());
+                }
+                return new ChunkResult(false, true);
             } catch (EmailSendException e) {
                 if (handleChunkFailure(chunk, e.getMessage())) anyFailed = true;
             }
@@ -264,12 +270,16 @@ public class OutboxProcessor {
             outboxEntryRepository.save(entry);
             return false;
         } else {
-            entry.setStatus(OutboxStatus.FAILED);
-            recipient.setStatus(RecipientStatus.FAILED);
-            recipient.setFailedReason(reason);
-            campaignRecipientRepository.save(recipient);
-            outboxEntryRepository.save(entry);
+            markFailed(entry, recipient, reason);
             return true;
         }
+    }
+
+    private void markFailed(OutboxEntry entry, CampaignRecipient recipient, String reason) {
+        entry.setStatus(OutboxStatus.FAILED);
+        recipient.setStatus(RecipientStatus.FAILED);
+        recipient.setFailedReason(reason);
+        campaignRecipientRepository.save(recipient);
+        outboxEntryRepository.save(entry);
     }
 }
