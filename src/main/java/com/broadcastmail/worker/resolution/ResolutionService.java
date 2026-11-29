@@ -141,7 +141,7 @@ public class ResolutionService {
         batchPersistenceService.persistBatch(campaign.getId(), batch);
         int used = usedThisPeriod.size();
         batch.forEach(row -> usedThisPeriod.add(row.email()));
-        account.getPlan().strategy().checkRecipientLimit(used, usedThisPeriod.size() - used);
+        account.effectivePlan().strategy().checkRecipientLimit(used, usedThisPeriod.size() - used);
         return totalResolved + batch.size();
     }
 

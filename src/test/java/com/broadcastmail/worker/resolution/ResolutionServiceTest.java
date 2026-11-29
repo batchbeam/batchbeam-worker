@@ -148,6 +148,28 @@ class ResolutionServiceTest {
     }
 
     @Test
+    void shouldApplyFreeLimitWhenStarterSubscriptionHasLapsed() {
+        // Given
+        Campaign campaign = resolvingCampaign();
+        Account lapsed = Account.builder().id(ACCOUNT_ID).plan(Plan.STARTER).stripeSubscriptionStatus("canceled").build();
+        when(connectionRepository.findByAccountId(ACCOUNT_ID)).thenReturn(Optional.of(connection()));
+        when(accountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.of(lapsed));
+        when(encryptionProperties.key()).thenReturn(CampaignTestFixtures.TEST_ENCRYPTION_KEY);
+        when(filterRepository.findByCampaignId(CAMPAIGN_ID)).thenReturn(List.of());
+        when(filterSerializer.serialize(any(), anyString(), any())).thenReturn(new FilterQuery("", List.of()));
+        when(externalRecipientQueryService.resolve(any(), any(), any(), eq(0), anyInt()))
+                .thenReturn(CampaignTestFixtures.recipientRows(2));
+        when(recipientUsageRepository.findEmailsSince(eq(ACCOUNT_ID), any()))
+                .thenReturn(IntStream.rangeClosed(1, 499).mapToObj(i -> "earlier" + i + "@example.com").toList());
+
+        // When
+        resolutionService.resolve(campaign);
+
+        // Then
+        assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.FAILED);
+    }
+
+    @Test
     void shouldFailCampaignWhenConnectionNotFound() {
         // Given
         Campaign campaign = resolvingCampaign();
