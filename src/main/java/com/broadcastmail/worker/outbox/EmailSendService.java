@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -75,19 +76,19 @@ public class EmailSendService {
 
         String apiKey = SecurityUtil.decrypt(emailProvider.getEncryptedApiKey(), encryptionProperties.key());
 
-        List<String> emails = recipients.stream().map(CampaignRecipient::getEmail).toList();
+        List<String> emails = recipients.stream().map(r -> r.getEmail().toLowerCase(Locale.ROOT)).toList();
         Set<String> suppressed = suppressionsRepository
                 .findByAccountIdAndEmailIn(campaign.getAccountId(), emails)
                 .stream()
                 .map(Suppression::getEmail)
                 .collect(Collectors.toSet());
         List<CampaignRecipient> toSend = recipients.stream()
-                .filter(r -> !suppressed.contains(r.getEmail()))
+                .filter(r -> !suppressed.contains(r.getEmail().toLowerCase(Locale.ROOT)))
                 .toList();
 
         List<BatchSendOutcome> outcomes = new ArrayList<>(Collections.nCopies(recipients.size(), null));
         for (int i = 0; i < recipients.size(); i++) {
-            if (suppressed.contains(recipients.get(i).getEmail())) {
+            if (suppressed.contains(recipients.get(i).getEmail().toLowerCase(Locale.ROOT))) {
                 outcomes.set(i, new BatchSendOutcome(recipients.get(i), null, "SUPPRESSED"));
             }
         }

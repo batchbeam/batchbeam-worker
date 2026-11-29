@@ -280,6 +280,26 @@ class ResolutionServiceTest {
     }
 
     @Test
+    void shouldSkipExcludedCampaignRecipientsRegardlessOfEmailCase() {
+        // Given
+        UUID excludedCampaignId = UUID.randomUUID();
+        Campaign campaign = Campaign.builder().id(CAMPAIGN_ID).accountId(ACCOUNT_ID).status(CampaignStatus.RESOLVING)
+                .audienceMode(AudienceMode.MANUAL).includedIds(List.of("1", "2")).excludedCampaignId(excludedCampaignId).build();
+        when(connectionRepository.findByAccountId(ACCOUNT_ID)).thenReturn(Optional.of(connection()));
+        when(accountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.of(account()));
+        when(encryptionProperties.key()).thenReturn(CampaignTestFixtures.TEST_ENCRYPTION_KEY);
+        when(campaignRecipientRepository.findDistinctEmailsByCampaignId(excludedCampaignId)).thenReturn(List.of("foo@example.com"));
+        when(externalRecipientQueryService.resolveByIds(any(), any(), eq(List.of("1", "2"))))
+                .thenReturn(List.of(new RecipientRow("1", "a@example.com"), new RecipientRow("2", "Foo@Example.com")));
+
+        // When
+        resolutionService.resolve(campaign);
+
+        // Then
+        verify(batchPersistenceService).persistBatch(CAMPAIGN_ID, List.of(new RecipientRow("1", "a@example.com")));
+    }
+
+    @Test
     void shouldNotCountAddressesAlreadyEmailedThisPeriodAgainstThePlanLimit() {
         // Given
         Campaign campaign = resolvingCampaign();
@@ -323,6 +343,29 @@ class ResolutionServiceTest {
         // Then
         verify(batchPersistenceService).persistBatch(CAMPAIGN_ID, List.of(new RecipientRow("1", "a@example.com")));
         assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.SENDING);
+        assertThat(campaign.getRecipientCount()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldLeaveAddressesWhoseLowercaseIsSuppressedOutOfTheBatch() {
+        // Given
+        Campaign campaign = resolvingCampaign();
+        when(connectionRepository.findByAccountId(ACCOUNT_ID)).thenReturn(Optional.of(connection()));
+        when(accountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.of(account()));
+        when(encryptionProperties.key()).thenReturn(CampaignTestFixtures.TEST_ENCRYPTION_KEY);
+        when(filterRepository.findByCampaignId(CAMPAIGN_ID)).thenReturn(List.of());
+        when(filterSerializer.serialize(any(), anyString(), any())).thenReturn(new FilterQuery("", List.of()));
+        when(externalRecipientQueryService.resolve(any(), any(), any(), eq(0), anyInt()))
+                .thenReturn(List.of(new RecipientRow("1", "a@example.com"), new RecipientRow("2", "Foo@Example.com")));
+        when(externalRecipientQueryService.resolve(any(), any(), any(), eq(100), anyInt())).thenReturn(List.of());
+        when(suppressionsRepository.findByAccountIdAndEmailIn(ACCOUNT_ID, List.of("a@example.com", "foo@example.com")))
+                .thenReturn(List.of(Suppression.builder().email("foo@example.com").build()));
+
+        // When
+        resolutionService.resolve(campaign);
+
+        // Then
+        verify(batchPersistenceService).persistBatch(CAMPAIGN_ID, List.of(new RecipientRow("1", "a@example.com")));
         assertThat(campaign.getRecipientCount()).isEqualTo(1);
     }
 }

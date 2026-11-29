@@ -34,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -198,7 +199,24 @@ class EmailSendServiceTest {
         assertThat(outcomes).hasSize(1);
         assertThat(outcomes.getFirst().suppressed()).isTrue();
         assertThat(outcomes.getFirst().succeeded()).isFalse();
-        org.mockito.Mockito.verifyNoInteractions(resendClient);
+        verifyNoInteractions(resendClient);
+    }
+
+    @Test
+    void shouldTreatRecipientAsSuppressedRegardlessOfEmailCase() {
+        // Given
+        CampaignRecipient mixedCase = recipientWithEmail("Foo@Example.com");
+        stubCampaignAndProvider();
+        when(suppressionsRepository.findByAccountIdAndEmailIn(campaign.getAccountId(), List.of("foo@example.com")))
+                .thenReturn(List.of(suppressionFor("foo@example.com")));
+
+        // When
+        List<BatchSendOutcome> outcomes = emailSendService.sendEmailBatch(List.of(mixedCase), Map.of());
+
+        // Then
+        assertThat(outcomes).hasSize(1);
+        assertThat(outcomes.getFirst().suppressed()).isTrue();
+        verifyNoInteractions(resendClient);
     }
 
     @Test

@@ -95,6 +95,33 @@ class BatchPersistenceServiceIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void shouldNotPersistRecipientWhoseLowercaseEmailIsSuppressed() {
+        // Given
+        suppressionsRepository.save(Suppression.builder()
+                .accountId(campaign.getAccountId()).email("foo@example.com").reason("UNSUBSCRIBE").build());
+
+        // When
+        batchPersistenceService.persistBatch(campaign.getId(), List.of(new RecipientRow("u1", "Foo@Example.com")));
+
+        // Then
+        assertThat(campaignRecipientRepository.findByCampaignId(campaign.getId(), Pageable.unpaged())).isEmpty();
+    }
+
+    @Test
+    void shouldStoreSuppressionEmailInLowercase() {
+        // Given
+        String email = "Bar@Example.com";
+
+        // When
+        suppressionsRepository.insertWithReason(campaign.getAccountId(), email, "UNSUBSCRIBE");
+
+        // Then
+        assertThat(suppressionsRepository.findByAccountId(campaign.getAccountId()))
+                .extracting(Suppression::getEmail)
+                .containsExactly("bar@example.com");
+    }
+
+    @Test
     void shouldCountAnAddressOnceWhenItWasAlreadyUsedThisPeriod() {
         // Given
         batchPersistenceService.persistBatch(campaign.getId(), CampaignTestFixtures.recipientRows(2));

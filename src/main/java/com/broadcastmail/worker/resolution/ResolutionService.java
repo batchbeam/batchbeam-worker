@@ -32,6 +32,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -96,14 +97,16 @@ public class ResolutionService {
     // Unticked rows and the excluded campaign's past recipients; the API's recipient count applies the same rules.
     private record Exclusions(Set<String> ids, Set<String> emails) {
         boolean keeps(RecipientRow row) {
-            return !ids.contains(row.userId()) && !emails.contains(row.email());
+            return !ids.contains(row.userId()) && !emails.contains(row.email().toLowerCase(Locale.ROOT));
         }
     }
 
     private Exclusions exclusions(Campaign campaign) {
         Set<String> ids = campaign.getExcludedIds() != null ? new HashSet<>(campaign.getExcludedIds()) : Set.of();
         Set<String> emails = campaign.getExcludedCampaignId() != null
-                ? new HashSet<>(campaignRecipientRepository.findDistinctEmailsByCampaignId(campaign.getExcludedCampaignId()))
+                ? campaignRecipientRepository.findDistinctEmailsByCampaignId(campaign.getExcludedCampaignId()).stream()
+                        .map(email -> email.toLowerCase(Locale.ROOT))
+                        .collect(Collectors.toSet())
                 : Set.of();
         return new Exclusions(ids, emails);
     }
@@ -142,11 +145,11 @@ public class ResolutionService {
     private int persist(Campaign campaign, Account account, Set<String> usedThisPeriod, int totalResolved,
                         List<RecipientRow> resolved) {
         Set<String> suppressed = suppressionsRepository
-                .findByAccountIdAndEmailIn(account.getId(), resolved.stream().map(RecipientRow::email).toList())
+                .findByAccountIdAndEmailIn(account.getId(), resolved.stream().map(row -> row.email().toLowerCase(Locale.ROOT)).toList())
                 .stream()
                 .map(Suppression::getEmail)
                 .collect(Collectors.toSet());
-        List<RecipientRow> batch = resolved.stream().filter(row -> !suppressed.contains(row.email())).toList();
+        List<RecipientRow> batch = resolved.stream().filter(row -> !suppressed.contains(row.email().toLowerCase(Locale.ROOT))).toList();
         if (batch.isEmpty()) return totalResolved;
         batchPersistenceService.persistBatch(campaign.getId(), batch);
         int used = usedThisPeriod.size();
