@@ -54,6 +54,39 @@ class ResolutionJobTest {
     }
 
     @Test
+    void skipsCampaignsScheduledInTheFuture() {
+        // Given
+        Campaign scheduled = Campaign.builder().id(UUID.randomUUID())
+                .updatedAt(OffsetDateTime.now().minus(ResolutionJob.RESOLVING_TIMEOUT).minusMinutes(1))
+                .scheduledAt(OffsetDateTime.now().plusHours(1)).build();
+        when(campaignRepository.findAllByStatus(CampaignStatus.RESOLVING)).thenReturn(List.of(scheduled));
+
+        // When
+        resolutionJob.trigger();
+
+        // Then
+        verify(campaignRepository, timeout(2000)).findAllByStatus(CampaignStatus.RESOLVING);
+        verify(resolutionService, after(300).never()).resolve(any());
+        verify(resolutionService, never()).failTimedOut(any(), any());
+    }
+
+    @Test
+    void resolvesDueScheduledCampaignInsteadOfTimingItOutFromAnOldUpdatedAt() {
+        // Given
+        Campaign due = Campaign.builder().id(UUID.randomUUID())
+                .updatedAt(OffsetDateTime.now().minusDays(1))
+                .scheduledAt(OffsetDateTime.now().minusMinutes(1)).build();
+        when(campaignRepository.findAllByStatus(CampaignStatus.RESOLVING)).thenReturn(List.of(due));
+
+        // When
+        resolutionJob.trigger();
+
+        // Then
+        verify(resolutionService, timeout(2000)).resolve(due);
+        verify(resolutionService, never()).failTimedOut(any(), any());
+    }
+
+    @Test
     void triggerDuringARunChecksAgainAfterwardsWithoutRunningInParallel() throws Exception {
         CountDownLatch firstRunStarted = new CountDownLatch(1);
         CountDownLatch releaseFirstRun = new CountDownLatch(1);
