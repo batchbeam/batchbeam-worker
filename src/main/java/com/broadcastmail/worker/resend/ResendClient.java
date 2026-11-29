@@ -1,6 +1,7 @@
 package com.broadcastmail.worker.resend;
 
 import com.broadcastmail.worker.common.exceptions.EmailSendException;
+import com.broadcastmail.worker.common.exceptions.ResendInvalidApiKeyException;
 import com.broadcastmail.worker.common.exceptions.ResendRateLimitException;
 import com.broadcastmail.worker.common.exceptions.ResendThrottledException;
 import com.broadcastmail.worker.resend.dto.ResendSendRequest;
@@ -57,6 +58,10 @@ public class ResendClient {
                     throw new ResendThrottledException("Resend per-second rate limit hit");
                 }
                 throw new ResendRateLimitException("Resend sending quota reached: " + e.getErrorName());
+            }
+            if (List.of("invalid_api_key", "restricted_api_key", "missing_api_key").contains(e.getErrorName())
+                    || "API key is invalid".equalsIgnoreCase(e.getMessage())) {
+                throw new ResendInvalidApiKeyException("Resend API key is invalid");
             }
             throw new EmailSendException("Failed to send email batch: " + e.getMessage());
         } catch (RuntimeException e) {
