@@ -10,7 +10,7 @@ Async campaign processor for BroadcastMail. Resolves recipients from users' Supa
 - Sends emails via user's Resend API key (BYOK)
 - Tracks sent, delivered, bounced, failed counts per recipient
 
-See [ARCHITECTURE.md](https://github.com/broadcastmail/.github/blob/main/ARCHITECTURE.md) for how this service fits into the full system.
+See [ARCHITECTURE.md](https://github.com/batchbeam/.github/blob/main/ARCHITECTURE.md) for how this service fits into the full system.
 
 ## Getting started
 
@@ -18,7 +18,7 @@ See [DEVELOPERS.md](DEVELOPERS.md) for local setup.
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/broadcastmail/.github/blob/main/CONTRIBUTING.md).
+See [CONTRIBUTING.md](https://github.com/batchbeam/.github/blob/main/CONTRIBUTING.md).
 
 ## License
 
