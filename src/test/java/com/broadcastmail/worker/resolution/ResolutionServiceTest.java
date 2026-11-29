@@ -14,6 +14,8 @@ import com.broadcastmail.common.campaign.filter.FilterQuery;
 import com.broadcastmail.common.campaign.recipient.CampaignRecipientRepository;
 import com.broadcastmail.common.connection.Connection;
 import com.broadcastmail.common.connection.ConnectionRepository;
+import com.broadcastmail.common.suppressions.Suppression;
+import com.broadcastmail.common.suppressions.SuppressionsRepository;
 import com.broadcastmail.worker.common.SecurityUtil;
 import com.broadcastmail.worker.common.exceptions.SupabaseConnectionException;
 import com.broadcastmail.worker.config.EncryptionProperties;
@@ -51,6 +53,7 @@ class ResolutionServiceTest {
     @Mock private CampaignRecipientRepository campaignRecipientRepository;
     @Mock private RecipientUsageRepository recipientUsageRepository;
     @Mock private AccountRepository accountRepository;
+    @Mock private SuppressionsRepository suppressionsRepository;
     @Mock private CampaignStatusNotifier statusNotifier;
     @InjectMocks private ResolutionService resolutionService;
     private Campaign resolvingCampaign() {
@@ -297,5 +300,29 @@ class ResolutionServiceTest {
         // Then
         assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.SENDING);
         assertThat(campaign.getRecipientCount()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldLeaveSuppressedAddressesOutOfTheBatchAndTheCount() {
+        // Given
+        Campaign campaign = resolvingCampaign();
+        when(connectionRepository.findByAccountId(ACCOUNT_ID)).thenReturn(Optional.of(connection()));
+        when(accountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.of(account()));
+        when(encryptionProperties.key()).thenReturn(CampaignTestFixtures.TEST_ENCRYPTION_KEY);
+        when(filterRepository.findByCampaignId(CAMPAIGN_ID)).thenReturn(List.of());
+        when(filterSerializer.serialize(any(), anyString(), any())).thenReturn(new FilterQuery("", List.of()));
+        when(externalRecipientQueryService.resolve(any(), any(), any(), eq(0), anyInt()))
+                .thenReturn(List.of(new RecipientRow("1", "a@example.com"), new RecipientRow("2", "b@example.com")));
+        when(externalRecipientQueryService.resolve(any(), any(), any(), eq(100), anyInt())).thenReturn(List.of());
+        when(suppressionsRepository.findByAccountIdAndEmailIn(ACCOUNT_ID, List.of("a@example.com", "b@example.com")))
+                .thenReturn(List.of(Suppression.builder().email("b@example.com").build()));
+
+        // When
+        resolutionService.resolve(campaign);
+
+        // Then
+        verify(batchPersistenceService).persistBatch(CAMPAIGN_ID, List.of(new RecipientRow("1", "a@example.com")));
+        assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.SENDING);
+        assertThat(campaign.getRecipientCount()).isEqualTo(1);
     }
 }

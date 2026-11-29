@@ -11,6 +11,8 @@ import com.broadcastmail.common.campaign.filter.CampaignFilterRepository;
 import com.broadcastmail.common.campaign.filter.CampaignFilterSerializer;
 import com.broadcastmail.common.campaign.filter.FilterQuery;
 import com.broadcastmail.common.campaign.recipient.CampaignRecipientRepository;
+import com.broadcastmail.common.suppressions.Suppression;
+import com.broadcastmail.common.suppressions.SuppressionsRepository;
 import com.broadcastmail.common.usage.RecipientUsageRepository;
 import com.broadcastmail.common.connection.Connection;
 import com.broadcastmail.common.connection.RecipientSource;
@@ -31,6 +33,7 @@ import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -49,6 +52,7 @@ public class ResolutionService {
     private final AccountRepository accountRepository;
     private final CampaignRecipientRepository campaignRecipientRepository;
     private final RecipientUsageRepository recipientUsageRepository;
+    private final SuppressionsRepository suppressionsRepository;
     private final CampaignStatusNotifier statusNotifier;
 
     public void resolve(Campaign campaign) {
@@ -136,7 +140,13 @@ public class ResolutionService {
     }
 
     private int persist(Campaign campaign, Account account, Set<String> usedThisPeriod, int totalResolved,
-                        List<RecipientRow> batch) {
+                        List<RecipientRow> resolved) {
+        Set<String> suppressed = suppressionsRepository
+                .findByAccountIdAndEmailIn(account.getId(), resolved.stream().map(RecipientRow::email).toList())
+                .stream()
+                .map(Suppression::getEmail)
+                .collect(Collectors.toSet());
+        List<RecipientRow> batch = resolved.stream().filter(row -> !suppressed.contains(row.email())).toList();
         if (batch.isEmpty()) return totalResolved;
         batchPersistenceService.persistBatch(campaign.getId(), batch);
         int used = usedThisPeriod.size();
