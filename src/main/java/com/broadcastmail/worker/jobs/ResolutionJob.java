@@ -52,17 +52,26 @@ public class ResolutionJob {
 
     void resolvePending() {
         try {
-            List<Campaign> resolving = campaignRepository.findAllByStatus(CampaignStatus.RESOLVING);
-            OffsetDateTime cutoff = OffsetDateTime.now(ZoneId.systemDefault()).minus(RESOLVING_TIMEOUT);
-            resolving.stream()
-                    .filter(c -> c.getUpdatedAt() != null && c.getUpdatedAt().isBefore(cutoff))
+            OffsetDateTime now = OffsetDateTime.now(ZoneId.systemDefault());
+            OffsetDateTime cutoff = now.minus(RESOLVING_TIMEOUT);
+            List<Campaign> due = campaignRepository.findAllByStatus(CampaignStatus.RESOLVING).stream()
+                    .filter(c -> c.getScheduledAt() == null || !c.getScheduledAt().isAfter(now))
+                    .toList();
+            due.stream()
+                    .filter(c -> dueSince(c) != null && dueSince(c).isBefore(cutoff))
                     .forEach(c -> resolutionService.failTimedOut(c, RESOLVING_TIMEOUT));
-            resolving.stream()
-                    .filter(c -> c.getUpdatedAt() == null || !c.getUpdatedAt().isBefore(cutoff))
+            due.stream()
+                    .filter(c -> dueSince(c) == null || !dueSince(c).isBefore(cutoff))
                     .limit(3)
                     .forEach(resolutionService::resolve);
         } catch (Exception e) {
             log.error("Resolution run failed", e);
         }
+    }
+
+    private static OffsetDateTime dueSince(Campaign campaign) {
+        OffsetDateTime updatedAt = campaign.getUpdatedAt();
+        OffsetDateTime scheduledAt = campaign.getScheduledAt();
+        return updatedAt != null && scheduledAt != null && scheduledAt.isAfter(updatedAt) ? scheduledAt : updatedAt;
     }
 }
