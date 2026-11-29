@@ -22,6 +22,9 @@ ENCRYPTION_KEY=
 
 # Unsubscribe — same secret as API
 UNSUBSCRIBE_SECRET=
+# Link in the email body (frontend confirm page) and List-Unsubscribe header (API, POSTed by Gmail/Yahoo)
+FRONTEND_URL=http://localhost:3000
+API_PUBLIC_URL=http://localhost:8080
 
 # GitHub Packages (for broadcastmail-common)
 GITHUB_TOKEN=
@@ -45,8 +48,8 @@ Note: Run broadcastmail-api first so Flyway migrations have run and the schema e
 
 ## Architecture
 
-See [ARCHITECTURE.md](https://github.com/broadcastmail/.github/blob/main/ARCHITECTURE.md).
+See [ARCHITECTURE.md](https://github.com/batchbeam/.github/blob/main/ARCHITECTURE.md).
 
 ## Database schema
 
-See [DATABASE.md](https://github.com/broadcastmail/.github/blob/main/DATABASE.md).
+See [DATABASE.md](https://github.com/batchbeam/.github/blob/main/DATABASE.md).
