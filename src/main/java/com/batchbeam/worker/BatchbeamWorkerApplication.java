@@ -12,10 +12,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @EnableJpaRepositories(basePackages = {"com.batchbeam.worker", "com.batchbeam.common"})
 @EntityScan(basePackages = {"com.batchbeam.worker", "com.batchbeam.common"})
-public class BroadcastmailWorkerApplication {
+public class BatchbeamWorkerApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(BroadcastmailWorkerApplication.class, args);
+		SpringApplication.run(BatchbeamWorkerApplication.class, args);
 	}
 
 }

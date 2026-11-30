@@ -1,11 +1,22 @@
-# Developing broadcastmail-worker
+# Developing batchbeam-worker
 
 ## Prerequisites
 
 - Java 25
 - Maven 3.9+
 - Docker (for Testcontainers)
-- broadcastmail-api running and DB migrated
+- batchbeam-api running and DB migrated
+
+## GitHub Packages token
+
+`batchbeam-common` is published to GitHub Packages, which needs a token even for public packages. Create a classic
+personal access token with the `read:packages` scope (GitHub → Settings → Developer settings → Personal access
+tokens), then build with the repo's `settings.xml`:
+
+```bash
+export GITHUB_TOKEN=<your token>
+./mvnw -s settings.xml verify
+```
 
 ## Environment variables
 
@@ -26,7 +37,7 @@ UNSUBSCRIBE_SECRET=
 FRONTEND_URL=http://localhost:3000
 API_PUBLIC_URL=http://localhost:8080
 
-# GitHub Packages (for broadcastmail-common)
+# GitHub Packages (see above)
 GITHUB_TOKEN=
 ```
 
@@ -38,7 +49,7 @@ GITHUB_TOKEN=
 
 Worker starts polling for RESOLVING campaigns immediately. No HTTP server — background jobs only.
 
-Note: Run broadcastmail-api first so Flyway migrations have run and the schema exists. Worker has Flyway disabled.
+Note: Run batchbeam-api first so Flyway migrations have run and the schema exists. Worker has Flyway disabled.
 
 ## Running tests
 
