@@ -1,14 +1,15 @@
-# broadcastmail-worker
+# batchbeam-worker
 
-Async campaign processor for BroadcastMail. Resolves recipients from users' Supabase databases, sends emails via Resend, and tracks delivery outcomes.
+Async campaign processor for BatchBeam. Resolves recipients from users' Supabase databases, sends emails via Resend, and tracks delivery outcomes.
 
 ## Responsibilities
 
-- Polls for `RESOLVING` campaigns every 5 seconds
+- Picks up `RESOLVING` campaigns on a Postgres `campaign_status` notification, with a 30-second fallback poll
 - Fetches recipients from user's Supabase DB via JDBC
-- Enforces plan recipient limits during resolution
-- Sends emails via user's Resend API key (BYOK)
+- Enforces plan recipient limits and skips suppressed addresses during resolution
+- Sends emails through a Postgres outbox via user's Resend API key (BYOK)
 - Tracks sent, delivered, bounced, failed counts per recipient
+- Times out stuck sends and runs nightly retention cleanup
 
 See [ARCHITECTURE.md](https://github.com/batchbeam/.github/blob/main/ARCHITECTURE.md) for how this service fits into the full system.
 
